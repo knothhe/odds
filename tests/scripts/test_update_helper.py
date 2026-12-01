@@ -9,7 +9,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPER = ROOT / 'patches/mygo-v0.7.3/install-after-exit.sh'
+HELPER = ROOT / 'patches/mygo-v0.10.0/install-after-exit.sh'
 
 
 class UpdateHelperTests(unittest.TestCase):
@@ -74,7 +74,8 @@ pathlib.Path(os.environ['ODDS_TEST_OPEN_LOG']).write_text(json.dumps(sys.argv[1:
 
     def run_helper(self, case='success', relaunch=False):
         if relaunch:
-            (self.work / 'relaunch').touch()
+            args = [str(self.target), '--args', "quoted ' argument", 'line\nbreak']
+            (self.work / 'relaunch').write_text('set -- ' + shlex.join(args))
         environment = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ.get('PATH', ''),
                            ODDS_TEST_CASE=case, ODDS_TEST_TARGET=str(self.target), ODDS_TEST_NEW=str(self.new),
                            ODDS_TEST_OLD=str(self.old), ODDS_TEST_OPEN_LOG=str(self.open_log),
@@ -83,8 +84,7 @@ pathlib.Path(os.environ['ODDS_TEST_OPEN_LOG']).write_text(json.dumps(sys.argv[1:
         # application or LaunchServices registration can be touched by tests.
         script = HELPER.read_text().replace('/usr/bin/open', shlex.quote(str(self.bin / 'open')))
         return subprocess.run(['/bin/sh', '-c', script, 'mygo-update', '99999999',
-                               str(self.target), str(self.new), str(self.work),
-                               str(self.target), '--args', "quoted ' argument", 'line\nbreak'],
+                               str(self.target), str(self.new), str(self.work)],
                               env=environment, text=True, capture_output=True, timeout=10)
 
     def moves(self):

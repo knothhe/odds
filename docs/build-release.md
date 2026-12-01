@@ -1,6 +1,6 @@
 # 构建、安装、发布与更新
 
-当前交付目标为 macOS 13+ / Apple Silicon（arm64），沿用 MyGo 0.7.3 / Onevra 原生 Go UI。版本唯一来源是根目录 `mygo.json`；构建写入包元数据，运行时直接读取。发布脚本已针对这个 JSON 版本源适配，没有新增第二份 VERSION。
+当前交付目标为 macOS 13+ / Apple Silicon（arm64），沿用 MyGo 0.10.0 / Onevra 原生 Go UI。版本唯一来源是根目录 `mygo.json`；构建写入包元数据，运行时直接读取。发布脚本已针对这个 JSON 版本源适配，没有新增第二份 VERSION。
 
 ## 本地命令
 
@@ -8,7 +8,7 @@
 
 | 命令 | 实际行为 |
 | --- | --- |
-| `make setup` | 创建仓库内 `.venv-build`，安装固定版本的 Dev 图标工具依赖 Pillow。 |
+| `make setup` | 使用 Python 3.11+（可通过 `PYTHON` 指定解释器）创建仓库内 `.venv-build`，安装固定版本的 Dev 图标工具依赖 Pillow。 |
 | `make signing-list` | 列出配对的代码签名身份及公开指纹、有效期，不导出私钥。 |
 | `make signing-config IDENTITY=<SHA1>` | 将选定 Dev 身份引用保存在忽略的 `.odds-local.json`，以后复用。 |
 | `make build` | 从当前源码构建固定证书签名的 `dist/dev/darwin-arm64/odds Dev.app`，不安装。 |
@@ -100,7 +100,7 @@ Release 正文保留 Full Changelog 及对应范围内的实际提交说明。�
 
 Feed 固定为 `https://github.com/knothhe/odds/releases/latest/download/update-darwin-arm64.json`，DMG 下载固定到相应版本的 Release。稳定 Feed 拒绝预发布候选；发布工具仍可制作预发布包。客户端将每个候选绑定到其独立 manifest；下载保留原生进度与取消，成功结束下载前用内置公钥验证 DMG 字节签名。安装阶段再次验签，再只读挂载隔离副本，核对包内真实版本、CI 正式身份、架构、commit 格式和安全文件树。仅复制 `odds.app` 到安装暂存目录，不执行 DMG 中的脚本或安装入口；原有 `/Applications` 链接和展示文件不会被复制。包内版本必须与候选完全一致，并严格高于当前版本；因此修改 Feed 版本号不能重放历史签名包。检查时同版本或旧版本的有效 Feed 仍可正常表示没有新版本。校验临时文件在关闭下载时清理，安装继续复用框架的替换逻辑。
 
-受控构建应用 [MyGo 0.7.3 退出后安装脚本补丁](../patches/mygo-v0.7.3/install-after-exit.sh)，修复上游在新包移动与旧包恢复同时失败时删除备份的问题。补丁入口会核对依赖版本、两份原文件完整 SHA-256 和唯一替换位置；无法精确匹配、依赖被 replace 或已有其他 overlay 时停止构建。入口在私有临时目录复制依赖，仅修改副本中的安装脚本、DMG 下载解包入口与 DMG 签名逻辑，再通过临时 Go workspace 选择该副本。模块缓存及仓库的 `go.mod`、`go.work` 保持原样，临时文件随构建结束清理；升级 MyGo 时必须复核补丁。`make build/install/package`、Actions 正式打包及 `make run/preview` 均经过这一入口。Go 安装集成测试也通过同一入口编译临时 probe。
+受控构建应用 [MyGo 0.10.0 退出后安装脚本补丁](../patches/mygo-v0.10.0/install-after-exit.sh)，修复上游在新包移动与旧包恢复同时失败时删除备份的问题。补丁入口会核对依赖版本、两份原文件完整 SHA-256 和唯一替换位置；无法精确匹配、依赖被 replace 或已有其他 overlay 时停止构建。入口在私有临时目录复制依赖，仅修改副本中的安装脚本、DMG 下载解包入口与 DMG 签名逻辑，再通过临时 Go workspace 选择该副本。模块缓存及仓库的 `go.mod`、`go.work` 保持原样，临时文件随构建结束清理；升级 MyGo 时必须复核补丁。`make build/install/package`、Actions 正式打包及 `make run/preview` 均经过这一入口。Go 安装集成测试也通过同一入口编译临时 probe。
 
 替换和旧包恢复都失败时，helper 保留安装位置旁 `.odds.app.update-*/old` 中的旧包、`app/odds.app` 中的新包和整个工作目录，将精确路径及恢复步骤写入 `RECOVERY.txt`，并停止自动启动。每次移动还核对目录的设备与 inode；若目标突然出现导致 macOS 把包移进其他目录，恢复记录会指出核验后的实际位置，避免误判成功并删除旧包。先退出相关实例并解决权限或文件系统错误，再核对该记录和目标路径后恢复；在确认恢复前不要删除工作目录。正常更新和成功恢复旧包时才清理暂存文件。该保护针对文件替换失败，不提供断电事务或启动健康检查保证。
 

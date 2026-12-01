@@ -20,7 +20,7 @@ macOS 菜单栏小工具集合，使用 Go 和 [MyGo](https://github.com/egoist/
 
 ## 开发
 
-需要 Go 1.27.3+（`GOTOOLCHAIN=auto` 可自动下载），代码位于 `source/`。
+需要 Go 1.27.4+（`GOTOOLCHAIN=auto` 可自动下载），代码位于 `source/`。构建 Dev 图标使用 Python 3.11+。
 
 ```sh
 make setup                              # 首次准备构建工具

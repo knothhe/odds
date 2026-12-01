@@ -35,7 +35,7 @@ func TestAboutCopiesVersionAndShowsOfflineLicenses(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(300 * time.Millisecond)
-	if !tt.HasText("github.com/egoist/mygo") || !tt.HasText("v0.7.3") {
+	if !tt.HasText("github.com/egoist/mygo") || !tt.HasText("v0.10.0") {
 		t.Fatalf("missing dependencies: %v", tt.Texts())
 	}
 	for _, label := range tt.Texts() {
