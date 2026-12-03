@@ -108,6 +108,17 @@ var messages = map[string]message{
 	"ColorYellow":            {"Yellow", "黄色"},
 	"ColorGreen":             {"Green", "绿色"},
 	"ColorPink":              {"Pink", "粉色"},
+	"WorldClock":             {"World clock", "全球时钟"},
+	"LocalCity":              {"Local", "本地"},
+	"AddCity":                {"Add city", "添加城市"},
+	"ChooseCity":             {"Choose a city", "选择城市"},
+	"SearchCities":           {"Search cities", "搜索城市"},
+	"NoMatchingCities":       {"No matching cities", "没有匹配的城市"},
+	"CityOrder":              {"Widgets show cities in this order: 2 when small, 4 when medium and 6 when large.", "小组件按此顺序显示：小号 2 个，中号 4 个，大号 6 个。"},
+	"CityLimit":              {"Up to %d cities.", "最多 %d 个城市。"},
+	"MoveCityUp":             {"Move %s up", "上移%s"},
+	"RemoveCity":             {"Remove %s", "移除%s"},
+	"WidgetsNeedNewerMacOS":  {"The World Clock widget needs macOS 14 or later.", "全球时钟小组件需要 macOS 14 或更高版本。"},
 	"Language":               {"Language", "语言"},
 	"LanguageSystem":         {"Follow system", "跟随系统"},
 	"LanguageEnglish":        {"English", "English"},
@@ -241,10 +252,23 @@ func ColorOrange() string         { return messages["ColorOrange"].text() }
 func ColorYellow() string         { return messages["ColorYellow"].text() }
 func ColorGreen() string          { return messages["ColorGreen"].text() }
 func ColorPink() string           { return messages["ColorPink"].text() }
-func Language() string            { return messages["Language"].text() }
-func LanguageSystem() string      { return messages["LanguageSystem"].text() }
-func LanguageEnglish() string     { return messages["LanguageEnglish"].text() }
-func LanguageChinese() string     { return messages["LanguageChinese"].text() }
+func WorldClock() string          { return messages["WorldClock"].text() }
+func LocalCity() string           { return messages["LocalCity"].text() }
+func AddCity() string             { return messages["AddCity"].text() }
+func ChooseCity() string          { return messages["ChooseCity"].text() }
+func SearchCities() string        { return messages["SearchCities"].text() }
+func NoMatchingCities() string    { return messages["NoMatchingCities"].text() }
+func CityOrder() string           { return messages["CityOrder"].text() }
+func CityLimit() string           { return messages["CityLimit"].text() }
+func MoveCityUp() string          { return messages["MoveCityUp"].text() }
+func RemoveCity() string          { return messages["RemoveCity"].text() }
+func WidgetsNeedNewerMacOS() string {
+	return messages["WidgetsNeedNewerMacOS"].text()
+}
+func Language() string        { return messages["Language"].text() }
+func LanguageSystem() string  { return messages["LanguageSystem"].text() }
+func LanguageEnglish() string { return messages["LanguageEnglish"].text() }
+func LanguageChinese() string { return messages["LanguageChinese"].text() }
 
 func UpdateRedirectHTTPS() string    { return messages["UpdateRedirectHTTPS"].text() }
 func UpdateRedirectLimit() string    { return messages["UpdateRedirectLimit"].text() }

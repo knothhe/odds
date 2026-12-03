@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title data-copy="WidgetDocument"></title><script defer src="copy.js"></script><style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;color:#eeeae2}
+body{margin:0;min-height:100dvh;background:linear-gradient(160deg,#3d3a52,#a8674a);display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start;padding:32px;box-sizing:border-box}
+figure{margin:0;display:flex;flex-direction:column;gap:10px}figcaption{font-size:12px;color:rgba(255,255,255,.75)}
+.w{background:#1f1e1c;border-radius:22px;padding:16px;box-sizing:border-box}.small{width:170px;height:170px}.medium{width:364px;height:170px;display:flex;justify-content:space-between}.large{width:364px;height:382px;display:flex;flex-direction:column}
+.name{font-weight:600}.time{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}.detail{font-size:11px;color:#a29d93}.sep{height:1px;background:#3a3834;margin:8px 0}
+.col{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;width:76px}.col .name{font-size:12px}
+.face{width:56px;height:56px;border-radius:50%;position:relative;margin-bottom:4px}.day{background:#ededed}.night{background:#383838}.face i{position:absolute;left:50%;bottom:50%;border-radius:3px;transform-origin:bottom center}.day i{background:#1a1a1a}.night i{background:#f2f2f2}.face b{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#ed986e}
+.h{width:3.4px;height:15px;margin-left:-1.7px}.m{width:2.2px;height:21px;margin-left:-1.1px}
+.row{flex:1;display:flex;align-items:center;gap:10px;border-top:1px solid #3a3834}.row:first-child{border-top:none}.row .face{width:30px;height:30px;margin:0}.row .h{height:8px}.row .m{height:11px}.row .grow{flex:1}.row .name{font-size:15px}
+</style></head><body>
+<figure><figcaption data-copy="WidgetSmall"></figcaption><div class="w small"><div class="name" data-copy="LocalCity"></div><div class="time">22:42</div><div class="detail" data-copy="DayToday"></div><div class="sep"></div><div class="name" data-copy="CityNewYork"></div><div class="time">9:42</div><div class="detail" data-copy="OffsetNewYork"></div></div></figure>
+<figure><figcaption data-copy="WidgetMedium"></figcaption><div class="w medium">
+<div class="col"><div class="face night"><i class="h" style="transform:rotate(321deg)"></i><i class="m" style="transform:rotate(252deg)"></i><b></b></div><div class="name" data-copy="LocalCity"></div><div>22:42</div><div class="detail" data-copy="DayToday"></div></div>
+<div class="col"><div class="face day"><i class="h" style="transform:rotate(291deg)"></i><i class="m" style="transform:rotate(252deg)"></i><b></b></div><div class="name" data-copy="CityNewYork"></div><div>9:42</div><div class="detail" data-copy="OffsetNewYork"></div></div>
+<div class="col"><div class="face day"><i class="h" style="transform:rotate(81deg)"></i><i class="m" style="transform:rotate(252deg)"></i><b></b></div><div class="name" data-copy="CityLondon"></div><div>14:42</div><div class="detail" data-copy="OffsetLondon"></div></div>
+<div class="col"><div class="face night"><i class="h" style="transform:rotate(351deg)"></i><i class="m" style="transform:rotate(252deg)"></i><b></b></div><div class="name" data-copy="CityTokyo"></div><div>23:42</div><div class="detail" data-copy="OffsetTokyo"></div></div>
+</div></figure>
+<figure><figcaption data-copy="WidgetLarge"></figcaption><div class="w large">
+<div class="row"><div class="face night"><i class="h" style="transform:rotate(321deg)"></i><i class="m" style="transform:rotate(252deg)"></i></div><div class="grow"><div class="name" data-copy="LocalCity"></div><div class="detail" data-copy="DayToday"></div></div><div class="time">22:42</div></div>
+<div class="row"><div class="face day"><i class="h" style="transform:rotate(291deg)"></i><i class="m" style="transform:rotate(252deg)"></i></div><div class="grow"><div class="name" data-copy="CityNewYork"></div><div class="detail" data-copy="OffsetNewYork"></div></div><div class="time">9:42</div></div>
+<div class="row"><div class="face day"><i class="h" style="transform:rotate(81deg)"></i><i class="m" style="transform:rotate(252deg)"></i></div><div class="grow"><div class="name" data-copy="CityLondon"></div><div class="detail" data-copy="OffsetLondon"></div></div><div class="time">14:42</div></div>
+<div class="row"><div class="face night"><i class="h" style="transform:rotate(351deg)"></i><i class="m" style="transform:rotate(252deg)"></i></div><div class="grow"><div class="name" data-copy="CityTokyo"></div><div class="detail" data-copy="OffsetTokyo"></div></div><div class="time">23:42</div></div>
+</div></figure>
+</body></html>

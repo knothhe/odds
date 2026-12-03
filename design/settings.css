@@ -8,3 +8,4 @@
 .action-row{justify-content:flex-end}.action-row button{align-self:flex-end}
 
 .license{white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.6 ui-monospace,monospace;margin-top:12px}details{min-width:0}summary{cursor:pointer;margin-bottom:12px}
+.icons{display:flex;gap:4px;flex-shrink:0}.icon{min-width:28px;min-height:28px;padding:0;border:none;background:none;color:var(--muted);font-size:15px}.icon:disabled{opacity:.35;cursor:default}

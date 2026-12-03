@@ -45,8 +45,12 @@ func (a *App) refreshMenus() {
 		return
 	}
 	var items []*mygo.MenuItem
-	for i, t := range a.tools {
-		if i > 0 {
+	for _, t := range a.tools {
+		// Tools without actions, such as widgets, live in Settings only.
+		if len(t.Actions()) == 0 {
+			continue
+		}
+		if len(items) > 0 {
 			items = append(items, mygo.Separator())
 		}
 		items = append(items, &mygo.MenuItem{Label: t.Title(), Disabled: true})

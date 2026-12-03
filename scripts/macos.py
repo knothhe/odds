@@ -134,21 +134,32 @@ def metadata(channel):
 
 WIDGETS = ROOT / 'widgets'
 WIDGET_EXTENSIONS = {'WorldClock'}
+DATA_EXCEPTION = 'com.apple.security.temporary-exception.files.home-relative-path.read-only'
+
+RELOAD_LIBRARY = 'libOddsWidgetReload.dylib'
 
 def build_widgets(meta, work):
-    """Build the widget extensions unsigned; MyGo embeds and signs them."""
+    """Build the widget extensions unsigned, which MyGo embeds and signs, and
+    the library odds loads to reload them. Returns (plugins dir, library)."""
     out = work / 'plugins'
     out.mkdir()
     for name in sorted(WIDGET_EXTENSIONS):
         run('xcodebuild', '-quiet', '-project', WIDGETS / 'OddsWidgets.xcodeproj', '-target', name,
             '-configuration', 'Release', 'SYMROOT=' + str(work / 'xcode/products'), 'OBJROOT=' + str(work / 'xcode/objects'),
             'CODE_SIGNING_ALLOWED=NO', 'PRODUCT_BUNDLE_IDENTIFIER=' + meta['bundleID'] + '.' + name,
-            'MARKETING_VERSION=' + meta['version'], 'build', capture=True)
+            'MARKETING_VERSION=' + meta['version'], 'ODDS_DATA_DIRECTORY=' + meta['name'], 'build', capture=True)
         shutil.copytree(work / 'xcode/products/Release' / (name + '.appex'), out / (name + '.appex'), symlinks=True)
-        shutil.copyfile(WIDGETS / (name + '.entitlements'), out / (name + '.entitlements'))
-    return out
+        # The widget reads the settings odds saves in its data directory.
+        entitlements = plistlib.loads((WIDGETS / (name + '.entitlements')).read_bytes())
+        entitlements[DATA_EXCEPTION] = ['/Library/Application Support/' + meta['name'] + '/']
+        (out / (name + '.entitlements')).write_bytes(plistlib.dumps(entitlements))
+    library = work / RELOAD_LIBRARY
+    run('xcrun', 'swiftc', '-emit-library', '-O', '-module-name', 'OddsWidgetReload', '-target', 'arm64-apple-macos13.0',
+        WIDGETS / 'Reload/WidgetReload.swift', '-o', library, capture=True)
+    return out, library
 
 def verify_widgets(app, expected, certificate_sha):
+    require((app / 'Contents/Resources' / RELOAD_LIBRARY).is_file(), 'Widget reload library missing.')
     plugins = app / 'Contents/PlugIns'
     require({p.name for p in plugins.iterdir()} == {n + '.appex' for n in WIDGET_EXTENSIONS}, 'Unexpected app extensions.')
     for name in WIDGET_EXTENSIONS:
@@ -157,8 +168,9 @@ def verify_widgets(app, expected, certificate_sha):
         require(info.get('CFBundleIdentifier') == expected['bundleID'] + '.' + name, 'Widget bundle identifier mismatch.')
         require(info.get('CFBundleShortVersionString') == expected['version'], 'Widget version mismatch.')
         require(info.get('NSExtension', {}).get('NSExtensionPointIdentifier') == 'com.apple.widgetkit-extension', 'Not a widget extension.')
-        entitlements = run('codesign', '--display', '--entitlements', '-', '--xml', appex, capture=True)
-        require(plistlib.loads(entitlements.encode()).get('com.apple.security.app-sandbox') is True, 'Widget is not sandboxed.')
+        entitlements = plistlib.loads(run('codesign', '--display', '--entitlements', '-', '--xml', appex, capture=True).encode())
+        require(entitlements.get('com.apple.security.app-sandbox') is True, 'Widget is not sandboxed.')
+        require(entitlements.get(DATA_EXCEPTION) == ['/Library/Application Support/' + expected['name'] + '/'], 'Widget cannot read the settings.')
         if certificate_sha:
             with tempfile.TemporaryDirectory(prefix='odds-verify-') as temp:
                 prefix = str(Path(temp) / 'cert')
@@ -270,7 +282,9 @@ def build(channel, package=False):
         cfg['out'] = str(temporary / 'output')
         record = temporary / 'build-info.json'
         record.write_text(json.dumps(meta, indent=2) + '\n')
-        cfg['resources'] = [str(record), cfg['icon'], str(ROOT / 'source/internal/thirdparty/licenses.json')]
+        plugins, library = build_widgets(meta, temporary)
+        cfg['resources'] = [str(record), cfg['icon'], str(ROOT / 'source/internal/thirdparty/licenses.json'), str(library)]
+        cfg['macos']['entitlements'] = str(ROOT / 'config/macos-app.entitlements')
         if updates:
             notes = run(sys.executable, ROOT / 'scripts/release-notes.py', updates['github'], 'v' + meta['version'], capture=True)
             changelog = temporary / 'CHANGELOG.md'
@@ -280,7 +294,7 @@ def build(channel, package=False):
         inject = {'Channel': channel, 'Executor': meta['executor'], 'Commit': meta['commit'],
                   'Repository': updates['github'] if updates else '', 'PublicKey': updates['publicKey'] if updates else ''}
         env = dict(os.environ)
-        env['ODDS_MYGO_PLUGINS'] = str(build_widgets(meta, temporary))
+        env['ODDS_MYGO_PLUGINS'] = str(plugins)
         env['MYGO_LDFLAGS'] = ' '.join('-X github.com/knothhe/odds/source/internal/buildinfo.' + k + '=' + v for k, v in inject.items())
         # Debug builds avoid production-only features/timestamp requirements for local self-signed Dev certificates.
         args = ['go', 'tool', 'mygo', 'build', '-platform', 'darwin/arm64']

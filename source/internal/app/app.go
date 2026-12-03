@@ -19,6 +19,7 @@ import (
 	"github.com/knothhe/odds/source/internal/hotkey"
 	"github.com/knothhe/odds/source/internal/tool"
 	"github.com/knothhe/odds/source/internal/tools/mousecenter"
+	"github.com/knothhe/odds/source/internal/tools/worldclock"
 	"github.com/knothhe/odds/source/internal/uicopy"
 )
 
@@ -73,6 +74,7 @@ type App struct {
 func registry() []tool.Tool {
 	return []tool.Tool{
 		mousecenter.New(),
+		worldclock.New(),
 	}
 }
 
@@ -189,6 +191,7 @@ func (a *App) start() {
 		a.report(uicopy.TrayFailure, err)
 	}
 	a.refreshMenus()
+	a.settingsSaved()
 	if !a.cfg.Welcomed || a.tray == nil || a.preview {
 		a.cfg.Welcomed = true
 		a.save()

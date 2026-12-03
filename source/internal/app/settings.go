@@ -232,9 +232,17 @@ func (a *App) toolCategory(t tool.Tool) components.SettingsCategory {
 		shortcuts = append(shortcuts, item)
 	}
 
-	groups := []components.SettingsGroup{{ID: "shortcuts", Title: uicopy.Shortcuts(), Items: shortcuts}}
+	var groups []components.SettingsGroup
+	if len(shortcuts) > 0 {
+		groups = append(groups, components.SettingsGroup{ID: "shortcuts", Title: uicopy.Shortcuts(), Items: shortcuts})
+	}
 	if items := t.SettingsItems(a.save); len(items) > 0 {
-		groups = append(groups, components.SettingsGroup{ID: "options", Title: uicopy.Options(), Items: items})
+		// A tool's only group needs no heading.
+		title := ""
+		if len(groups) > 0 {
+			title = uicopy.Options()
+		}
+		groups = append(groups, components.SettingsGroup{ID: "options", Title: title, Items: items})
 	}
 	return components.SettingsCategory{
 		ID: t.ID(), Title: t.Title(), Description: t.Description(), Icon: t.Icon(), Section: uicopy.Tools(),

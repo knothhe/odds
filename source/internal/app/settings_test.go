@@ -13,6 +13,7 @@ import (
 	"github.com/oneo-me/onevra/source/theme"
 
 	"github.com/knothhe/odds/source/internal/tools/mousecenter"
+	"github.com/knothhe/odds/source/internal/tools/worldclock"
 	"github.com/knothhe/odds/source/internal/uicopy"
 )
 
@@ -142,11 +143,13 @@ func TestSettingsStatesAndLayouts(t *testing.T) {
 		{name: "failed", category: "mouse-center", want: uicopy.RetrySave(), width: 480, height: 420, saveErr: uicopy.SaveDiskFull()},
 		{name: "read-only", category: "general", want: uicopy.SessionOnly(), width: 480, height: 420, readOnly: true},
 		{name: "future-config", category: "general", want: uicopy.FutureConfigTitle(), width: 480, height: 420, readOnly: true, readOnlyDetail: fmt.Sprintf(uicopy.FutureConfigDetail(), 2, configSchema)},
+		{name: "world-clock", category: "world-clock", want: uicopy.CityOrder(), width: 760, height: 560},
+		{name: "world-clock-narrow", category: "world-clock", want: uicopy.AddCity(), width: 480, height: 420},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			a := &App{cfg: defaultConfig(), readOnly: scenario.readOnly, saveErr: scenario.saveErr, readOnlyDetail: scenario.readOnlyDetail}
 			tool := mousecenter.New()
-			a.tools = append(a.tools, tool)
+			a.tools = append(a.tools, tool, worldclock.New())
 			a.actions = tool.Actions()
 			a.settingsState.Category = scenario.category
 			tt := ui.NewTester(func(c *ui.Context) { theme.Apply(c); a.settingsView(c) }, scenario.width, scenario.height)

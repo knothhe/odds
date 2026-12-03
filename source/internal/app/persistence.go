@@ -102,9 +102,23 @@ func (a *App) saved(revision uint64, err error) {
 	} else {
 		a.saveErr = ""
 		a.quitBlocked = false
+		a.settingsSaved()
 	}
 	if a.settings != nil {
 		a.settings.Invalidate()
+	}
+}
+
+// settingsSaved tells the tools that read the saved settings from outside the
+// app, such as widgets, that the file has their latest values.
+func (a *App) settingsSaved() {
+	if a.readOnly {
+		return
+	}
+	for _, t := range a.tools {
+		if s, ok := t.(interface{ SettingsSaved() }); ok {
+			s.SettingsSaved()
+		}
 	}
 }
 

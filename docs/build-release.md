@@ -82,7 +82,11 @@ SHA256SUMS                        # 上述两个文件的 SHA-256
 
 ## 小组件
 
-`widgets/OddsWidgets.xcodeproj` 中的扩展由 `scripts/macos.py` 先用 `xcodebuild` 以不签名方式构建，Bundle ID 为宿主 ID 加 `.WorldClock`，版本取 `mygo.json`。受控补丁让 MyGo 把这些 `.appex` 放入 `Contents/PlugIns`，在 app 的 `--deep` 签名之后用同一身份及 `widgets/<名称>.entitlements`（App Sandbox）重签扩展，再不带 `--deep` 重新封装 app。构建验证扩展集合、Bundle ID、版本、扩展点、沙盒 entitlement 和签名证书。小组件需要 macOS 14+；在 macOS 13 上 app 正常运行，扩展不加载。`make run/preview` 不包含小组件，需 `make install` 后在桌面添加验证。
+`widgets/OddsWidgets.xcodeproj` 中的扩展由 `scripts/macos.py` 先用 `xcodebuild` 以不签名方式构建，Bundle ID 为宿主 ID 加 `.WorldClock`，版本取 `mygo.json`。受控补丁让 MyGo 把这些 `.appex` 放入 `Contents/PlugIns`，在 app 的 `--deep` 签名之后用同一身份重签扩展，再不带 `--deep` 重新封装 app。扩展的 entitlements 由 `widgets/<名称>.entitlements`（App Sandbox）加上当前通道数据目录的只读例外生成，Info.plist 的 `OddsDataDirectory` 记录同一目录名。构建验证扩展集合、Bundle ID、版本、扩展点、沙盒与数据目录 entitlement、签名证书及刷新库。小组件需要 macOS 14+；在 macOS 13 上 app 正常运行，扩展不加载，设置页说明原因。
+
+城市不通过小组件自带的「编辑小组件」配置：macOS 由 `linkd` 解码 App Intents 配置，只服务带 Apple Team ID 的签名（日志为 `Unable to get teamId` / `requiresValidatedBundle`），自签名构建收到的参数恒为空。因此小组件使用 StaticConfiguration，直接读取 odds 的 `config.json` 中 `tools["world-clock"].cities`。保存成功后 odds 通过 `Contents/Resources/libOddsWidgetReload.dylib`（`widgets/Reload` 编译，导出 C 接口调用 `WidgetCenter.reloadAllTimelines()`）刷新小组件；ChronoServices 私有接口需要 Apple 专用 entitlement，不可用。无 Team ID 时库校验只接受 Apple 签名的库，app 因此带 `config/macos-app.entitlements` 中的 `com.apple.security.cs.disable-library-validation`。
+
+`make run/preview` 不包含小组件与刷新库，需 `make install` 后在桌面添加验证。重新安装后系统可能继续使用旧的扩展进程，验证前结束 `WorldClock` 进程即可。
 
 ## Gatekeeper 与 DMG
 
