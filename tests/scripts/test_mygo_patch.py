@@ -31,6 +31,10 @@ class MyGoPatchTests(unittest.TestCase):
         packaging.parent.mkdir(parents=True)
         self.packaging_source = mygo_patch.ORIGINAL_WRITE.encode()
         packaging.write_bytes(self.packaging_source)
+        self.bundle_source = (mygo_patch.ORIGINAL_INSTALL + mygo_patch.ORIGINAL_SIGN + '\n').encode()
+        (self.module / 'cmd/mygo/bundle.go').write_bytes(self.bundle_source)
+        self.dmg_source = ('\t' + mygo_patch.ORIGINAL_DMG_SIGN + '\n').encode()
+        (self.module / 'cmd/mygo/dmg.go').write_bytes(self.dmg_source)
         (self.module / 'go.mod').write_text('module github.com/egoist/mygo\n\ngo 1.27.3\n')
         self.app = self.root / 'app'
         self.app.mkdir()
@@ -42,6 +46,8 @@ class MyGoPatchTests(unittest.TestCase):
         self.metadata = {'Path': mygo_patch.MODULE, 'Version': mygo_patch.VERSION, 'Dir': str(self.module)}
         self.patches = [
             patch.object(mygo_patch, 'UPDATES_SHA256', hashlib.sha256(self.packaging_source).hexdigest()),
+            patch.object(mygo_patch, 'BUNDLE_SHA256', hashlib.sha256(self.bundle_source).hexdigest()),
+            patch.object(mygo_patch, 'DMG_SHA256', hashlib.sha256(self.dmg_source).hexdigest()),
             patch.object(mygo_patch, 'UPDATER_SHA256', hashlib.sha256(self.source).hexdigest()),
             patch.object(mygo_patch, 'HELPER_PATH', self.helper),
             patch.object(mygo_patch, '_go_output', side_effect=self.go_output),
@@ -90,6 +96,22 @@ class MyGoPatchTests(unittest.TestCase):
             self.assertEqual(environment['GOFLAGS'], '-trimpath')
         self.assertFalse(workspace.parent.exists())
         self.assertEqual(self.original.read_bytes(), self.source)
+
+    def test_packaging_embeds_widgets_and_leaves_unnotarized_dmg_unsigned(self):
+        with mygo_patch.patched_environment({'GOFLAGS': ''}) as environment:
+            packaging = Path(environment['GOWORK']).parent / 'mygo/cmd/mygo'
+            bundle = (packaging / 'bundle.go').read_text()
+            self.assertIn('installOddsPlugIns(app)', bundle)
+            self.assertIn('return signOddsPlugIns(path, identity, entitlements, production)', bundle)
+            self.assertIn('if opts.sign != "-" && notary {', (packaging / 'dmg.go').read_text())
+            self.assertEqual((packaging / 'odds_plugins.go').read_bytes(), mygo_patch.PLUGINS_PATH.read_bytes())
+        self.assertEqual((self.module / 'cmd/mygo/bundle.go').read_bytes(), self.bundle_source)
+
+    def test_packaging_source_drift_fails_closed(self):
+        (self.module / 'cmd/mygo/dmg.go').write_bytes(self.dmg_source + b'// drift\n')
+        with self.assertRaisesRegex(mygo_patch.PatchError, 'bundle packaging source'):
+            with mygo_patch.patched_environment({'GOFLAGS': ''}):
+                self.fail('packaging drift accepted')
 
     def test_private_copy_is_cleaned_after_build_failure(self):
         with self.assertRaisesRegex(RuntimeError, 'build failed'):

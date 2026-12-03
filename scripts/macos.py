@@ -132,6 +132,40 @@ def metadata(channel):
             'executor': 'ci' if os.environ.get('GITHUB_ACTIONS') == 'true' else 'local',
             'commit': source_commit(), 'target': TARGET, 'source': 'source-build'}
 
+WIDGETS = ROOT / 'widgets'
+WIDGET_EXTENSIONS = {'WorldClock'}
+
+def build_widgets(meta, work):
+    """Build the widget extensions unsigned; MyGo embeds and signs them."""
+    out = work / 'plugins'
+    out.mkdir()
+    for name in sorted(WIDGET_EXTENSIONS):
+        run('xcodebuild', '-quiet', '-project', WIDGETS / 'OddsWidgets.xcodeproj', '-target', name,
+            '-configuration', 'Release', 'SYMROOT=' + str(work / 'xcode/products'), 'OBJROOT=' + str(work / 'xcode/objects'),
+            'CODE_SIGNING_ALLOWED=NO', 'PRODUCT_BUNDLE_IDENTIFIER=' + meta['bundleID'] + '.' + name,
+            'MARKETING_VERSION=' + meta['version'], 'build', capture=True)
+        shutil.copytree(work / 'xcode/products/Release' / (name + '.appex'), out / (name + '.appex'), symlinks=True)
+        shutil.copyfile(WIDGETS / (name + '.entitlements'), out / (name + '.entitlements'))
+    return out
+
+def verify_widgets(app, expected, certificate_sha):
+    plugins = app / 'Contents/PlugIns'
+    require({p.name for p in plugins.iterdir()} == {n + '.appex' for n in WIDGET_EXTENSIONS}, 'Unexpected app extensions.')
+    for name in WIDGET_EXTENSIONS:
+        appex = plugins / (name + '.appex')
+        info = plistlib.loads((appex / 'Contents/Info.plist').read_bytes())
+        require(info.get('CFBundleIdentifier') == expected['bundleID'] + '.' + name, 'Widget bundle identifier mismatch.')
+        require(info.get('CFBundleShortVersionString') == expected['version'], 'Widget version mismatch.')
+        require(info.get('NSExtension', {}).get('NSExtensionPointIdentifier') == 'com.apple.widgetkit-extension', 'Not a widget extension.')
+        entitlements = run('codesign', '--display', '--entitlements', '-', '--xml', appex, capture=True)
+        require(plistlib.loads(entitlements.encode()).get('com.apple.security.app-sandbox') is True, 'Widget is not sandboxed.')
+        if certificate_sha:
+            with tempfile.TemporaryDirectory(prefix='odds-verify-') as temp:
+                prefix = str(Path(temp) / 'cert')
+                run('codesign', '--display', '--extract-certificates=' + prefix, appex, capture=True)
+                require(hashlib.sha256(Path(prefix + '0').read_bytes()).hexdigest() == certificate_sha,
+                        'Widget was signed by an unexpected certificate.')
+
 def stable_requirement(output, bundle_id, identity):
     lines = [line.strip() for line in output.splitlines() if line.strip().startswith('designated => ')]
     if len(lines) != 1:
@@ -148,7 +182,7 @@ def stable_requirement(output, bundle_id, identity):
                     r' and certificate leaf\[subject\.OU\] = "[A-Z0-9]{10}"')
     return re.fullmatch(developer_id, expression) is not None
 
-def verify_bundle(app, expected, certificate_sha='', identity=''):
+def verify_bundle(app, expected, certificate_sha='', identity='', widgets=True):
     require(app.is_dir() and not app.is_symlink(), f'Bundle missing: {app}')
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     require(info.get('CFBundleIdentifier') == expected['bundleID'], 'Bundle identifier mismatch.')
@@ -158,6 +192,9 @@ def verify_bundle(app, expected, certificate_sha='', identity=''):
     exe = app / 'Contents/MacOS' / info['CFBundleExecutable']
     require(run('lipo', '-archs', exe, capture=True) == 'arm64', 'Unexpected executable architecture.')
     run('codesign', '--verify', '--deep', '--strict', app, capture=True)
+    if widgets:
+        # Uninstall also accepts builds from before the widgets were added.
+        verify_widgets(app, expected, certificate_sha)
     if certificate_sha:
         for target in [app, exe]:
             with tempfile.TemporaryDirectory(prefix='odds-verify-') as temp:
@@ -243,6 +280,7 @@ def build(channel, package=False):
         inject = {'Channel': channel, 'Executor': meta['executor'], 'Commit': meta['commit'],
                   'Repository': updates['github'] if updates else '', 'PublicKey': updates['publicKey'] if updates else ''}
         env = dict(os.environ)
+        env['ODDS_MYGO_PLUGINS'] = str(build_widgets(meta, temporary))
         env['MYGO_LDFLAGS'] = ' '.join('-X github.com/knothhe/odds/source/internal/buildinfo.' + k + '=' + v for k, v in inject.items())
         # Debug builds avoid production-only features/timestamp requirements for local self-signed Dev certificates.
         args = ['go', 'tool', 'mygo', 'build', '-platform', 'darwin/arm64']
@@ -459,7 +497,7 @@ def uninstall(destination):
         else:
             meta = installed_identity(dest)
             require(meta == receipt['build'], 'Installed build differs from its receipt; reinstall to establish ownership before uninstalling.')
-            verify_bundle(dest, meta, receipt['certificateSHA256'], receipt['identity'])
+            verify_bundle(dest, meta, receipt['certificateSHA256'], receipt['identity'], widgets=False)
             prepare_removal(dest)
             # The intact app may have been relaunched since a previous attempt.
             receipt = mark_receipt(receipt, prepared=True, unregistered=False)

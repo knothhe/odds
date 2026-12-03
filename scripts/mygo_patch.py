@@ -1,4 +1,4 @@
-"""Build against an isolated copy of MyGo with the reviewed updater fix."""
+"""Build against an isolated copy of MyGo with the reviewed updater, DMG and widget patches."""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -17,6 +17,9 @@ VERSION = 'v0.10.0'
 UPDATER_SHA256 = '73f6c7d21364915f480331267a8d961da49151785ce700d8ca55357ccd9dd744'
 HELPER_PATH = ROOT / 'patches/mygo-v0.10.0/install-after-exit.sh'
 UPDATES_SHA256 = '3d4c29c6a9aa02ce73a55e02023ff57a99640e5a2f51370c1632e150fb823934'
+BUNDLE_SHA256 = 'e44f849833ca6ede666f498cbabe9d6c782f02de722d610731f599ee0ddcb508'
+DMG_SHA256 = '8633fef1a3d860705266a39db1731abb6a210d54708b6104d09719f30b525fd6'
+PLUGINS_PATH = ROOT / 'patches/mygo-v0.10.0/odds_plugins.go'
 ORIGINAL_DOWNLOAD = 'archive := filepath.Join(work, "update.tar.gz")'
 ORIGINAL_EXTRACT = '''err = update.ExtractArchive(f, unpacked)
 	f.Close()'''
@@ -63,6 +66,40 @@ def patch_dmg(updater, updates):
     updates = updates.replace(ORIGINAL_WRITE.encode(), DMG_WRITE.encode(), 1)
     updates = updates.replace(b'files := []string{archive}', b'files := []string{}', 1)
     return updater, updates
+
+ORIGINAL_INSTALL = '''	if err := installNative(c, app); err != nil {
+		return "", err
+	}
+'''
+PLUGINS_INSTALL = ORIGINAL_INSTALL + '''	if err := installOddsPlugIns(app); err != nil {
+		return "", err
+	}
+'''
+ORIGINAL_SIGN = '''		return fmt.Errorf("codesign %s: %v\\n%s", filepath.Base(path), err, out)
+	}
+	return nil
+}'''
+PLUGINS_SIGN = '''		return fmt.Errorf("codesign %s: %v\\n%s", filepath.Base(path), err, out)
+	}
+	return signOddsPlugIns(path, identity, entitlements, production)
+}'''
+ORIGINAL_DMG_SIGN = 'if opts.sign != "-" {'
+# Gatekeeper rejects a disk image signed by an identity Apple has not
+# notarized, before it is mounted; an unsigned image mounts and the app
+# inside is assessed when it is opened. Updates verify the Ed25519 signature.
+UNSIGNED_DMG = 'if opts.sign != "-" && notary {'
+
+
+def patch_packaging(bundle, dmg):
+    # Exact, unique blocks keep failures closed if the dependency changes.
+    for before, after in ((ORIGINAL_INSTALL, PLUGINS_INSTALL), (ORIGINAL_SIGN, PLUGINS_SIGN)):
+        if bundle.count(before.encode()) != 1:
+            raise PatchError('The pinned MyGo bundle block is not uniquely identifiable.')
+        bundle = bundle.replace(before.encode(), after.encode(), 1)
+    if dmg.count(ORIGINAL_DMG_SIGN.encode()) != 1:
+        raise PatchError('The pinned MyGo disk image signing block is not uniquely identifiable.')
+    return bundle, dmg.replace(ORIGINAL_DMG_SIGN.encode(), UNSIGNED_DMG.encode(), 1)
+
 
 ORIGINAL_HELPER = '''pid=$1 target=$2 new=$3 work=$4
 trap '' HUP
@@ -195,12 +232,17 @@ def patched_environment(env=None):
         source = original.read_bytes()
         helper = HELPER_PATH.read_bytes()
         updates = (original.parent / 'cmd/mygo/updates.go').read_bytes()
+        bundle = (original.parent / 'cmd/mygo/bundle.go').read_bytes()
+        dmg = (original.parent / 'cmd/mygo/dmg.go').read_bytes()
+        plugins = PLUGINS_PATH.read_bytes()
     except OSError as error:
         raise PatchError('Cannot read MyGo source or the reviewed updater helper patch.') from error
     if hashlib.sha256(source).hexdigest() != UPDATER_SHA256:
         raise PatchError('MyGo updater source differs from its pinned v0.10.0 hash; review the patch before building.')
     if hashlib.sha256(updates).hexdigest() != UPDATES_SHA256:
         raise PatchError('MyGo update packaging source differs from its pinned v0.10.0 hash.')
+    if hashlib.sha256(bundle).hexdigest() != BUNDLE_SHA256 or hashlib.sha256(dmg).hexdigest() != DMG_SHA256:
+        raise PatchError('MyGo bundle packaging source differs from its pinned v0.10.0 hash.')
     old_block = b'const installAfterExit = `' + ORIGINAL_HELPER.encode() + b'`'
     if source.count(old_block) != 1:
         raise PatchError('The pinned MyGo helper block is not uniquely identifiable.')
@@ -209,6 +251,7 @@ def patched_environment(env=None):
     replacement = b'const installAfterExit = `' + helper + b'`'
     patched = source.replace(old_block, replacement, 1)
     patched, patched_updates = patch_dmg(patched, updates)
+    patched_bundle, patched_dmg = patch_packaging(bundle, dmg)
     try:
         with tempfile.TemporaryDirectory(prefix='odds-mygo-patch-') as temporary:
             directory = Path(temporary)
@@ -224,6 +267,10 @@ def patched_environment(env=None):
             packaging = mirror / 'cmd/mygo/updates.go'
             packaging.chmod(0o600)
             packaging.write_bytes(patched_updates)
+            for name, data in (('bundle.go', patched_bundle), ('dmg.go', patched_dmg)):
+                (mirror / 'cmd/mygo' / name).chmod(0o600)
+                (mirror / 'cmd/mygo' / name).write_bytes(data)
+            (mirror / 'cmd/mygo/odds_plugins.go').write_bytes(plugins)
             workspace = directory / 'go.work'
             _temporary_workspace(workspace, mirror, environment)
             environment['GOWORK'] = str(workspace)
