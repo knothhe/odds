@@ -165,19 +165,24 @@ func (t *Tool) SettingsItems(changed func()) []components.SettingsItem {
 			sel.Trigger.Label(uicopy.AddCity()).MinWidth(160).Disabled(full).Children(func() {
 				components.Text(c, uicopy.ChooseCity()).SingleLine().TextColor(c.Theme().TextMuted)
 			})
-			sel.Popup(func(ui.Element) {
+			sel.Popup(func(panel ui.Element) {
+				// The popup is no taller than the window; a long list must
+				// scroll in a shrinking container or it spills past the panel.
+				panel.MaxHeight(c.Theme().Rem(22))
 				sel.SearchField(&t.query).Label(uicopy.SearchCities()).Placeholder(uicopy.SearchCities())
-				found := false
-				for _, zone := range append([]string{Local}, Catalog...) {
-					if slices.Contains(cities, zone) || !matches(zone, t.query) {
-						continue
+				components.ScrollView(c, components.ScrollViewOptions{}).FillWidth().Shrink(1).Children(func() {
+					found := false
+					for _, zone := range append([]string{Local}, Catalog...) {
+						if slices.Contains(cities, zone) || !matches(zone, t.query) {
+							continue
+						}
+						found = true
+						sel.Item(zone).Label(Name(zone)).Children(func() { components.Text(c, Name(zone)).SingleLine() })
 					}
-					found = true
-					sel.Item(zone).Label(Name(zone)).Children(func() { components.Text(c, Name(zone)).SingleLine() })
-				}
-				if !found {
-					components.Text(c, uicopy.NoMatchingCities()).TextColor(c.Theme().TextMuted)
-				}
+					if !found {
+						components.Text(c, uicopy.NoMatchingCities()).TextColor(c.Theme().TextMuted)
+					}
+				})
 			})
 			if t.pick != "" {
 				if !full && !slices.Contains(cities, t.pick) {

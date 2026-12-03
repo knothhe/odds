@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/oneo-me/onevra/source/components"
@@ -184,5 +185,51 @@ func TestShortcutDefaultsAndOverrides(t *testing.T) {
 	a.cfg.Shortcuts["mouse-center.current"] = ""
 	if got := a.shortcut("mouse-center.current"); got != "" {
 		t.Errorf("disabled = %q", got)
+	}
+}
+
+// A long picker must scroll inside its popup at the smallest window: the
+// popup is no taller than the window, and options outside a scroll container
+// spill past it.
+func TestWorldClockCityPickerScrollsAtMinimumSize(t *testing.T) {
+	for _, size := range []struct{ width, height int }{{760, 560}, {480, 420}} {
+		a := &App{cfg: defaultConfig()}
+		a.tools = append(a.tools, worldclock.New())
+		a.settingsState.Category = "world-clock"
+		tt := ui.NewTester(func(c *ui.Context) { theme.Apply(c); a.settingsView(c) }, size.width, size.height)
+		tt.SetLocale("en")
+		// The narrow layout puts the picker below the fold.
+		tt.Wheel(float32(size.width)/2, float32(size.height)/2, 0, 1000)
+		tt.Advance(time.Second)
+		if err := tt.Click(uicopy.ChooseCity()); err != nil {
+			t.Fatal(err)
+		}
+		first, ok := tt.Find(uicopy.City(worldclock.Catalog[0]))
+		if !ok {
+			t.Fatalf("%dx%d: picker did not open: %v", size.width, size.height, tt.Texts())
+		}
+		lastCity := uicopy.City(worldclock.Catalog[len(worldclock.Catalog)-1])
+		before, _ := tt.Find(lastCity)
+		for range 40 {
+			tt.Wheel(first.X+first.W/2, first.Y+first.H/2, 0, 120)
+			tt.Advance(time.Second)
+		}
+		after, ok := tt.Find(lastCity)
+		if !ok || after.Y >= before.Y {
+			t.Fatalf("%dx%d: the city list does not scroll (%v → %v)", size.width, size.height, before, after)
+		}
+		if after.Y < 0 || after.Y+after.H > float32(size.height) {
+			t.Fatalf("%dx%d: the last city stays outside the window after scrolling: %v", size.width, size.height, after)
+		}
+		if directory := os.Getenv("ODDS_UI_SCREENSHOTS"); directory != "" {
+			f, err := os.Create(filepath.Join(directory, fmt.Sprintf("world-clock-picker-%d.png", size.width)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := png.Encode(f, tt.Image()); err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+		}
 	}
 }
